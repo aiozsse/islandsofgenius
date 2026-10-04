@@ -28,7 +28,6 @@ const PushNotifications = () => {
 
   const [isEnabled, setIsEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isTesting, setIsTesting] = useState(false);
 
   const isAdmin =
     session?.user?.email?.trim().toLowerCase() ===
@@ -172,47 +171,6 @@ const PushNotifications = () => {
     }
   };
 
-  const sendTestNotification = async () => {
-    if (isTesting) {
-      return;
-    }
-
-    setIsTesting(true);
-
-    try {
-      const response = await fetch(
-        "/api/push/test",
-        {
-          method: "POST",
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data?.error ||
-            "Unable to send test notification."
-        );
-      }
-
-      alert(
-        "Test notification sent. Check your device."
-      );
-    } catch (error) {
-      console.error(
-        "Unable to send test notification.",
-        error
-      );
-
-      alert(
-        "Unable to send test notification."
-      );
-    } finally {
-      setIsTesting(false);
-    }
-  };
-
   if (
     status !== "authenticated" ||
     !isAdmin
@@ -221,7 +179,7 @@ const PushNotifications = () => {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div className="fixed bottom-4 right-4 z-50">
       <button
         type="button"
         onClick={enablePushNotifications}
@@ -234,19 +192,6 @@ const PushNotifications = () => {
           ? "Push Notifications Enabled"
           : "Enable Push Notifications"}
       </button>
-
-      {isEnabled && (
-        <button
-          type="button"
-          onClick={sendTestNotification}
-          disabled={isTesting}
-          className="rounded-full border border-black bg-white px-5 py-3 text-sm font-medium text-black shadow-lg disabled:cursor-default disabled:opacity-60"
-        >
-          {isTesting
-            ? "Sending..."
-            : "Send Test Notification"}
-        </button>
-      )}
     </div>
   );
 };
