@@ -15,12 +15,24 @@ export default function App({ Component, pageProps }: AppProps) {
   return (
     <SessionProvider session={pageProps.session}>
       <Head>
-        <title>🏝️🧠 www.islandsofgeni.us</title>
+        <title>www.islandsofgeni.us | Savant Syndrome Social Media Platform</title>
+
         <meta
           name="description"
-          content="An independent and private savant syndrome social media platform."
+          content="www.islandsofgeni.us is an independent and private savant syndrome social media platform."
+        />
+
+        <meta
+          name="robots"
+          content="index, follow"
+        />
+
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1"
         />
       </Head>
+
       <Toaster />
       <RegisterModal />
       <LoginModal />
@@ -35,7 +47,6 @@ export default function App({ Component, pageProps }: AppProps) {
         </div>
 
         <footer className="py-4 text-center text-sm text-black bg-white">
-
           {/*
           <div className="flex justify-center" data-nosnippet>
             <Image 

@@ -50,7 +50,60 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>🏝️🧠 www.islandsofgeni.us</title>
+        <title>www.islandsofgeni.us</title>
+
+        <meta
+          name="description"
+          content="An independent and private savant syndrome social media platform"
+        />
+
+        <meta
+          property="og:title"
+          content="🏝️🧠 www.islandsofgeni.us"
+        />
+
+        <meta
+          property="og:description"
+          content="An independent and private savant syndrome social media platform"
+        />
+
+        <meta
+          property="og:type"
+          content="website"
+        />
+
+        <meta
+          property="og:url"
+          content="https://www.islandsofgeni.us"
+        />
+
+        <link
+          rel="canonical"
+          href="https://www.islandsofgeni.us"
+        />
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "www.islandsofgeni.us",
+              alternateName: "Islands of Genius",
+              url: "https://www.islandsofgeni.us",
+              description:
+                "An independent and private savant syndrome social media platform",
+              keywords: [
+                "savant",
+                "savant syndrome",
+                "savant syndrome social media",
+                "savant syndrome social media platform",
+                "islands of genius",
+              ],
+            }),
+          }}
+        />
+
         <link
           rel="icon"
           type="image/svg+xml"
