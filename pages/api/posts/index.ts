@@ -30,28 +30,81 @@ export default async function handler(
         },
       });
 
-      // Send a push notification to the administrator
-      // without allowing push failures to affect posting.
-      try {
-        const admin = await prisma.user.findUnique({
+      // Detect usernames tagged with @username
+      const taggedUsernames: string[] = Array.from(
+        new Set(
+          (body.match(/@[a-zA-Z0-9_]+/g) || []).map(
+            (mention: string) => mention.slice(1)
+          )
+        )
+      );
+
+      if (taggedUsernames.length > 0) {
+        const taggedUsers = await prisma.user.findMany({
           where: {
-            email: ADMIN_EMAIL,
+            username: {
+              in: taggedUsernames,
+            },
           },
-          include: {
-            pushSubscriptions: true,
+          select: {
+            id: true,
+            username: true,
           },
         });
 
-        if (admin?.pushSubscriptions?.length) {
-          const payload = JSON.stringify({
-            title: "Islands of Genius",
-            body: `${currentUser.name || "A user"} created a new post. 🏝️🧠`,
-            url: "/",
+        await Promise.all(
+          taggedUsers
+            .filter((user) => user.id !== currentUser.id)
+            .map((user) =>
+              prisma.notification.create({
+                data: {
+                  body: `${currentUser.name || currentUser.username || "A user"} mentioned you in a post.`,
+                  userId: user.id,
+                  senderId: currentUser.id,
+                  postId: post.id,
+                },
+              })
+            )
+        );
+
+        await Promise.all(
+          taggedUsers
+            .filter((user) => user.id !== currentUser.id)
+            .map((user) =>
+              prisma.user.update({
+                where: {
+                  id: user.id,
+                },
+                data: {
+                  hasNotification: true,
+                },
+              })
+            )
+        );
+      }
+
+      // Existing admin push notification
+      if (currentUser.email !== ADMIN_EMAIL) {
+        try {
+          const adminUser = await prisma.user.findUnique({
+            where: {
+              email: ADMIN_EMAIL,
+            },
+            select: {
+              id: true,
+            },
           });
 
-          await Promise.allSettled(
-            admin.pushSubscriptions.map(
-              async (subscription) => {
+          if (adminUser) {
+            const subscriptions =
+              await prisma.pushSubscription.findMany({
+                where: {
+                  userId: adminUser.id,
+                },
+              });
+
+            await Promise.all(
+              subscriptions.map(async (subscription) => {
                 try {
                   await webPush.sendNotification(
                     {
@@ -61,7 +114,11 @@ export default async function handler(
                         auth: subscription.auth,
                       },
                     },
-                    payload
+                    JSON.stringify({
+                      title: "New Post",
+                      body: `${currentUser.name || currentUser.username || "A user"} created a new post.`,
+                      url: "/",
+                    })
                   );
                 } catch (error: any) {
                   if (
@@ -73,63 +130,67 @@ export default async function handler(
                         id: subscription.id,
                       },
                     });
+                  } else {
+                    console.log(error);
                   }
-
-                  throw error;
                 }
-              }
-            )
-          );
+              })
+            );
+          }
+        } catch (error) {
+          console.log(error);
         }
-      } catch (error) {
-        console.error(
-          "Unable to send new post push notification:",
-          error
-        );
       }
 
       return res.status(200).json(post);
     }
 
-    if (req.method === "GET") {
-      const { userId } = req.query;
-
-      const posts = await prisma.post.findMany({
-        where:
-          userId && typeof userId === "string"
-            ? {
-                userId,
-              }
-            : undefined,
-        include: {
-          user: true,
-          comments: true,
+    const posts = await prisma.post.findMany({
+      orderBy: {
+        createdAt: "desc",
+      },
+      include: {
+        user: true,
+        comments: {
+          include: {
+            user: true,
+            replies: {
+              include: {
+                user: true,
+              },
+              orderBy: {
+                createdAt: "asc",
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
         },
-        orderBy: {
-          createdAt: "desc",
-        },
-      });
+      },
+    });
 
-      // Keep the Dr. Treffert post permanently at the top
-      // of the main feed.
-      if (!userId || typeof userId !== "string") {
-        const pinnedPostIndex = posts.findIndex(
-          (post) =>
-            post.body.trim() === PINNED_POST_BODY.trim()
-        );
+    const pinnedPost = posts.find(
+      (post) => post.body === PINNED_POST_BODY
+    );
 
-        if (pinnedPostIndex !== -1) {
-          const [pinnedPost] = posts.splice(
-            pinnedPostIndex,
-            1
-          );
+    const otherPosts = posts.filter(
+      (post) => post.body !== PINNED_POST_BODY
+    );
 
-          posts.unshift(pinnedPost);
-        }
-      }
-
-      return res.status(200).json(posts);
+    if (!currentUser) {
+      return res.status(200).json(
+        pinnedPost
+          ? [pinnedPost, ...otherPosts]
+          : otherPosts
+      );
     }
+
+    return res.status(200).json(
+      pinnedPost
+        ? [pinnedPost, ...otherPosts]
+        : otherPosts
+    );
   } catch (error) {
     console.log(error);
     return res.status(400).end();

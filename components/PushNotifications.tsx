@@ -179,6 +179,7 @@ const PushNotifications = () => {
   }
 
   return (
+    /*
     <div className="fixed bottom-4 right-4 z-50">
       <button
         type="button"
@@ -193,6 +194,8 @@ const PushNotifications = () => {
           : "Enable Push Notifications"}
       </button>
     </div>
+    */
+    null
   );
 };
 

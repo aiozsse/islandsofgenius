@@ -135,6 +135,64 @@ export default async function handler(
       console.log(error);
     }
 
+    // Detect usernames tagged with @username
+    const taggedUsernames: string[] = Array.from(
+      new Set(
+        (body.match(/@[a-zA-Z0-9_]+/g) || []).map(
+          (mention: string) => mention.slice(1)
+        )
+      )
+    );
+
+    if (taggedUsernames.length > 0) {
+      try {
+        const taggedUsers = await prisma.user.findMany({
+          where: {
+            username: {
+              in: taggedUsernames,
+            },
+          },
+          select: {
+            id: true,
+            username: true,
+          },
+        });
+
+        await Promise.all(
+          taggedUsers
+            .filter((user) => user.id !== currentUser.id)
+            .map((user) =>
+              prisma.notification.create({
+                data: {
+                  body: `${currentUser.name || currentUser.username || "A user"} mentioned you in a ${validParentId ? "reply" : "comment"}.`,
+                  userId: user.id,
+                  senderId: currentUser.id,
+                  postId,
+                  commentId: comment.id,
+                },
+              })
+            )
+        );
+
+        await Promise.all(
+          taggedUsers
+            .filter((user) => user.id !== currentUser.id)
+            .map((user) =>
+              prisma.user.update({
+                where: {
+                  id: user.id,
+                },
+                data: {
+                  hasNotification: true,
+                },
+              })
+            )
+        );
+      } catch (error) {
+        console.log(error);
+      }
+    }
+
     // Send a push notification to the administrator
     // for every new comment or reply.
     try {
