@@ -94,11 +94,11 @@ export default function Home() {
               description:
                 "An independent and private savant syndrome social media platform",
               keywords: [
+                "islands of genius",
                 "savant",
                 "savant syndrome",
                 "savant syndrome social media",
                 "savant syndrome social media platform",
-                "islands of genius",
               ],
             }),
           }}
