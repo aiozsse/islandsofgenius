@@ -8,9 +8,12 @@ import Form from "@/components/Form";
 import FeaturedVideo from "@/components/FeaturedVideo";
 import Welcome from "@/components/Welcome";
 import SearchBar from "@/components/SearchBar";
+import useCurrentUser from "@/hooks/useCurrentUser";
 
 export default function Home() {
   const router = useRouter();
+
+  const { data: currentUser } = useCurrentUser();
 
   useEffect(() => {
     if (!router.isReady) {
@@ -112,7 +115,9 @@ export default function Home() {
       </Head>
 
       <Header label="www.islandsofgeni.us 🏝️🧠" />
-      <SearchBar />
+
+      {currentUser && <SearchBar />}
+
       <FeaturedVideo />
       <Welcome />
       <Form placeholder='Connect by asking a question that ends with "?"...' />
