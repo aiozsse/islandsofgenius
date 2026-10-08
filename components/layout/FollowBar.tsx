@@ -51,8 +51,8 @@ const FollowBar = () => {
         ]
       : unconnectedUsers;
 
-  // Show a maximum of 10 profiles.
-  const displayedUsers = orderedUsers.slice(0, 8);
+  // Show a maximum of 5 profiles.
+  const displayedUsers = orderedUsers.slice(0, 5);
 
   // If there is nobody left to connect with, show nothing.
   if (displayedUsers.length === 0) {
