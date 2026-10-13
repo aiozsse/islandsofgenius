@@ -1,17 +1,12 @@
 import axios from "axios";
-
-import { useCallback, useState } from "react";
-
+import { upload } from "@vercel/blob/client";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-
+import { AiOutlinePaperClip } from "react-icons/ai";
 import useCurrentUser from "@/hooks/useCurrentUser";
-
 import usePosts from "@/hooks/usePosts";
-
 import usePost from "@/hooks/usePost";
-
 import Avatar from "./Avatar";
-
 import Button from "./Button";
 
 interface FormProps {
@@ -20,35 +15,81 @@ interface FormProps {
   postId?: string;
 }
 
+const ALLOWED_FILE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "image/avif",
+  "image/bmp",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/ogg",
+];
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+
 const Form: React.FC<FormProps> = ({
   placeholder,
   isComment,
   postId,
 }) => {
   const { data: currentUser } = useCurrentUser();
-
   const { mutate: mutatePosts } = usePosts();
-
   const { mutate: mutatePost } = usePost(postId as string);
 
   const [body, setBody] = useState("");
-
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const onSelectFile = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+
+      if (!file) return;
+
+      if (isComment) {
+        toast.error("Attachments are only available in posts");
+        event.target.value = "";
+        return;
+      }
+
+      if (
+        !ALLOWED_FILE_TYPES.includes(file.type) ||
+        (!file.type.startsWith("image/") &&
+          !file.type.startsWith("video/"))
+      ) {
+        toast.error("Please select a supported photo or video");
+        event.target.value = "";
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error("The file must be 50 MB or smaller");
+        event.target.value = "";
+        return;
+      }
+
+      setSelectedFile(file);
+    },
+    [isComment]
+  );
 
   const onSubmit = useCallback(async () => {
     const trimmedBody = body.trim();
 
-    if (!trimmedBody) {
-      return;
-    }
+    if (!trimmedBody) return;
 
     if (!isComment) {
       const questionMarkIndex = trimmedBody.lastIndexOf("?");
 
       if (questionMarkIndex === -1) {
-        toast.error(
-          "Connect by asking question ending with a ?"
-        );
+        toast.error("Connect by asking question ending with a ?");
         return;
       }
 
@@ -57,48 +98,20 @@ const Form: React.FC<FormProps> = ({
         .trim();
 
       const isOnlyEmojiAfterQuestionMark =
-        textAfterQuestionMark.length === 0 ||
-        Array.from(textAfterQuestionMark).every(
-          (character) => {
-            const codePoint =
-              character.codePointAt(0);
-
-            if (codePoint === undefined) {
-              return false;
-            }
-
-            return (
-              (codePoint >= 0x1f000 &&
-                codePoint <= 0x1faff) ||
-              (codePoint >= 0x2600 &&
-                codePoint <= 0x27bf) ||
-              (codePoint >= 0x2300 &&
-                codePoint <= 0x23ff) ||
-              (codePoint >= 0x2b00 &&
-                codePoint <= 0x2bff) ||
-              (codePoint >= 0xfe00 &&
-                codePoint <= 0xfe0f) ||
-              (codePoint >= 0x1f1e6 &&
-                codePoint <= 0x1f1ff) ||
-              codePoint === 0x200d ||
-              codePoint === 0x20e3
-            );
-          }
+        textAfterQuestionMark === "" ||
+        /^[\p{Extended_Pictographic}\p{Emoji_Component}\s\uFE0F\u200D]*$/u.test(
+          textAfterQuestionMark
         );
 
       if (!isOnlyEmojiAfterQuestionMark) {
-        toast.error(
-          "Connect by asking question ending with a ?"
-        );
+        toast.error("Connect by asking question ending with a ?");
         return;
       }
     }
 
     if (
       isComment &&
-      !/^(Yes\.?|No\.?|M(?:\.{3}|aybe\.?)?)/i.test(
-        trimmedBody
-      )
+      !/^(Yes\.?|No\.?|M(?:\.{3}|aybe\.?)?)/i.test(trimmedBody)
     ) {
       toast.error(
         "Connect by answering question starting with a Yes, No, or M.../ Maybe"
@@ -109,130 +122,107 @@ const Form: React.FC<FormProps> = ({
     try {
       setIsLoading(true);
 
+      let image: string | null = null;
+
+      if (selectedFile && !isComment) {
+        const blob = await upload(selectedFile.name, selectedFile, {
+          access: "public",
+          handleUploadUrl: "/api/upload",
+        });
+
+        image = blob.url;
+      }
+
       const url = isComment
         ? `/api/comments?postId=${postId}`
         : "/api/posts";
 
-      await axios.post(url, { body: trimmedBody });
+      const payload = isComment
+        ? { body: trimmedBody }
+        : { body: trimmedBody, image };
+
+      await axios.post(url, payload);
 
       toast.success("Connection created");
 
       setBody("");
+      setSelectedFile(null);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
       mutatePosts();
-
       mutatePost();
     } catch (error) {
+      console.error("Post submission error:", error);
       toast.error("Something went wrong");
     } finally {
       setIsLoading(false);
     }
   }, [
     body,
-    mutatePosts,
     isComment,
     postId,
+    selectedFile,
+    mutatePosts,
     mutatePost,
   ]);
 
-  if (!currentUser) {
-    return null;
-  }
+  if (!currentUser) return null;
 
   return (
-    <div
-      className="
-        relative
-        box-border
-        border-b-[1px]
-        border-neutral-800
-        p-5
-        h-[150px]
-      "
-    >
-      <div className="flex flex-row items-start gap-3 h-full">
-        <div className="shrink-0">
+    <div className="relative box-border min-h-[150px] border-b-[1px] border-neutral-800 p-5">
+      <div className="flex flex-row gap-4">
+        <div>
           <Avatar userId={currentUser.id} />
         </div>
 
-        <div className="relative w-full min-w-0 h-full">
-          {/* Placeholder / Input */}
-          <div className="relative w-full">
-            {!body && (
-              <div
-                className={`
-                  absolute
-                  top-0
-                  left-0
-                  w-full
-                  pointer-events-none
-                  text-neutral-500
-                  ${
-                    isComment
-                      ? "text-[14px] leading-5 md:text-[20px] md:leading-7"
-                      : "text-[16px] leading-6 md:text-[20px] md:leading-7"
-                  }
-                `}
-              >
-                {placeholder}
-              </div>
-            )}
-
-            <textarea
-              disabled={isLoading}
-              onChange={(event) =>
-                setBody(event.target.value)
-              }
-              value={body}
-              aria-label={placeholder}
-              className={`
-                disabled:opacity-80
-                peer
-                relative
-                z-10
-                resize-none
-                block
-                w-full
-                min-w-0
-                h-[60px]
-                p-0
-                m-0
-                bg-transparent
-                ring-0
-                outline-none
-                border-0
-                text-black
-                ${
-                  isComment
-                    ? "text-[14px] leading-5 md:text-[20px] md:leading-7"
-                    : "text-[16px] leading-6 md:text-[20px] md:leading-7"
-                }
-              `}
-              placeholder=""
-            />
-
-            <hr
-              className="
-                opacity-0
-                peer-focus:opacity-100
-                h-[1px]
-                w-full
-                border-neutral-800
-                transition
-              "
-            />
-          </div>
-
-          {/* Connect button */}
-          <div className="absolute bottom-0 right-0">
-            <Button
-              disabled={isLoading || !body.trim()}
-              onClick={onSubmit}
-              label="Connect"
-              secondary
-            />
-          </div>
+        <div className="w-full">
+          <textarea
+            disabled={isLoading}
+            onChange={(event) => setBody(event.target.value)}
+            value={body}
+            placeholder={placeholder}
+            className="w-full resize-none bg-transparent text-lg text-black outline-none placeholder-neutral-500 disabled:opacity-80"
+            rows={2}
+          />
         </div>
+      </div>
+
+      <hr className="border-neutral-800" />
+
+      <div className="absolute bottom-3 right-5 flex items-center gap-3">
+        {!isComment && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ALLOWED_FILE_TYPES.join(",")}
+              onChange={onSelectFile}
+              disabled={isLoading}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+              aria-label="Attach a photo or video"
+              title="Attach a photo or video"
+              className="text-neutral-500 transition hover:text-black disabled:opacity-50"
+            >
+              <AiOutlinePaperClip size={22} />
+            </button>
+          </>
+        )}
+
+        <Button
+          disabled={isLoading || !body.trim()}
+          onClick={onSubmit}
+          label="Connect"
+          secondary
+        />
       </div>
     </div>
   );

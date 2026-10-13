@@ -764,3 +764,142 @@ model GroupMessage {
   sender            User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
   groupConversation GroupConversation @relation(fields: [groupConversationId], references: [id], onDelete: Cascade)
 }
+
+October 12, 2026
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  name            String?
+  username        String?   @unique
+  bio             String?
+  email           String?   @unique
+  emailVerified   DateTime?
+  image           String?
+  coverImage      String?
+  profileImage    String?
+  hashedPassword  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  followingIds    String[]  @db.ObjectId
+  hasNotification Boolean?
+
+  posts         Post[]
+  comments      Comment[]
+  notifications Notification[]
+
+  sentMessages      Message[]
+  sentGroupMessages GroupMessage[]
+
+  pushSubscriptions PushSubscription[]
+}
+
+model Post {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String   @db.ObjectId
+  likedIds  String[] @db.ObjectId
+  image     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  comments Comment[]
+}
+
+model Comment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String   @db.ObjectId
+  postId    String   @db.ObjectId
+  likedIds  String[] @db.ObjectId
+  parentId  String?  @db.ObjectId
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies Comment[] @relation("CommentReplies")
+}
+
+model Notification {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  body                String
+  userId              String   @db.ObjectId
+  senderId            String?  @db.ObjectId
+  postId              String?  @db.ObjectId
+  commentId           String?  @db.ObjectId
+  conversationId      String?  @db.ObjectId
+  groupConversationId String?  @db.ObjectId
+  createdAt           DateTime @default(now())
+
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groupConversation GroupConversation? @relation(fields: [groupConversationId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  participantIds String[] @db.ObjectId
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  messages Message[]
+}
+
+model Message {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  body           String
+  createdAt      DateTime @default(now())
+  senderId       String   @db.ObjectId
+  conversationId String   @db.ObjectId
+
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model GroupConversation {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  participantIds String[] @db.ObjectId
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  messages      GroupMessage[]
+  notifications Notification[]
+}
+
+model GroupMessage {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  body                String
+  createdAt           DateTime @default(now())
+  senderId            String   @db.ObjectId
+  groupConversationId String   @db.ObjectId
+
+  sender            User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  groupConversation GroupConversation @relation(fields: [groupConversationId], references: [id], onDelete: Cascade)
+}
+
+model PushSubscription {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
