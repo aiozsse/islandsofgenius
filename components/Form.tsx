@@ -32,6 +32,17 @@ const ALLOWED_FILE_TYPES = [
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
+function hasValidQuestionEnding(text: string): boolean {
+  const textWithoutUrls = text
+    .trim()
+    .replace(/https?:\/\/[^\s]+/gi, "")
+    .trim();
+
+  return /\?(?:\s*[\p{Extended_Pictographic}\p{Emoji_Component}\uFE0F\u200D]+\s*)?$/u.test(
+    textWithoutUrls
+  );
+}
+
 const Form: React.FC<FormProps> = ({
   placeholder,
   isComment,
@@ -85,28 +96,9 @@ const Form: React.FC<FormProps> = ({
 
     if (!trimmedBody) return;
 
-    if (!isComment) {
-      const questionMarkIndex = trimmedBody.lastIndexOf("?");
-
-      if (questionMarkIndex === -1) {
-        toast.error("Connect by asking question ending with a ?");
-        return;
-      }
-
-      const textAfterQuestionMark = trimmedBody
-        .slice(questionMarkIndex + 1)
-        .trim();
-
-      const isOnlyEmojiAfterQuestionMark =
-        textAfterQuestionMark === "" ||
-        /^[\p{Extended_Pictographic}\p{Emoji_Component}\s\uFE0F\u200D]*$/u.test(
-          textAfterQuestionMark
-        );
-
-      if (!isOnlyEmojiAfterQuestionMark) {
-        toast.error("Connect by asking question ending with a ?");
-        return;
-      }
+    if (!isComment && !hasValidQuestionEnding(trimmedBody)) {
+      toast.error("Connect by asking question ending with a ?");
+      return;
     }
 
     if (
